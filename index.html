@@ -1,1 +1,671 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Cashbook App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Padauk&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Padauk', sans-serif;
+            background-color: #f0f4f8;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+        }
+        .active-menu-item {
+            background-color: #d1d5db;
+        }
+        .main-content {
+            display: none;
+        }
+        .main-content.active {
+            display: block;
+        }
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            .printable-content, .printable-content * {
+                visibility: visible;
+            }
+            .printable-content {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+            }
+        }
+        .company-logo-preview {
+            max-width: 150px;
+            height: auto;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+        }
+        .sub-menu-list {
+            list-style: none;
+            padding-left: 1rem;
+            margin-top: 0.5rem;
+            border-left: 2px solid #e5e7eb;
+        }
+        .sub-menu-list li {
+            padding: 0.25rem 0;
+            color: #4b5563;
+        }
+        details > summary {
+            cursor: pointer;
+        }
+        details > summary::marker {
+            content: "+ ";
+        }
+        details[open] > summary::marker {
+            content: "- ";
+        }
+        /* Loading Spinner */
+        #loadingSpinner {
+            display: none;
+            border: 4px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 4px solid #3498db;
+            width: 30px;
+            height: 30px;
+            -webkit-animation: spin 2s linear infinite; /* Safari */
+            animation: spin 2s linear infinite;
+        }
+        @-webkit-keyframes spin {
+            0% { -webkit-transform: rotate(0deg); }
+            100% { -webkit-transform: rotate(360deg); }
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-4 sm:p-8 md:p-12">
 
+    <!-- Login Screen -->
+    <div id="login-screen" class="min-h-screen flex items-center justify-center">
+        <div class="bg-white p-8 rounded-xl shadow-xl w-full max-w-sm">
+            <h1 class="text-3xl font-bold text-gray-800 text-center mb-6">ဝင်ရန်</h1>
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label for="email" class="block text-sm font-medium text-gray-700">အီးမေးလ်</label>
+                    <input type="email" id="email" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" required>
+                </div>
+                <div>
+                    <label for="password" class="block text-sm font-medium text-gray-700">စကားဝှက်</label>
+                    <input type="password" id="password" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" required>
+                </div>
+                <div id="auth-error" class="text-red-500 text-sm hidden"></div>
+                <button type="submit" class="w-full flex justify-center items-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                    <span id="loginBtnText">ဝင်ရန်</span>
+                    <div id="loadingSpinner" class="ml-2"></div>
+                </button>
+            </form>
+            <div class="mt-4 text-center">
+                <p class="text-sm text-gray-600">အကောင့်မရှိသေးဘူးလား? <a href="#" id="createAccountLink" class="font-medium text-blue-600 hover:text-blue-500">အကောင့်အသစ်တစ်ခု ဖန်တီးပါ</a></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App Container - Initially Hidden -->
+    <div id="main-app" class="hidden">
+        <div class="flex flex-col lg:flex-row max-w-6xl mx-auto bg-white shadow-xl rounded-2xl overflow-hidden min-h-[80vh]">
+
+            <!-- Sidebar / Menu -->
+            <div class="w-full lg:w-1/4 bg-gray-200 p-6 md:p-8 flex flex-col justify-between">
+                <div>
+                    <h1 class="text-3xl font-bold text-gray-800 mb-6">နေ့စဥ် ငွေစာရင်း</h1>
+                    <nav class="space-y-2">
+                        <button id="menu-cashbook" class="w-full text-left py-3 px-4 rounded-lg font-medium text-lg hover:bg-gray-300 transition-colors active-menu-item" onclick="showSection('cashbook', this)">
+                            ငွေစာရင်း
+                        </button>
+                        <button id="menu-setup" class="w-full text-left py-3 px-4 rounded-lg font-medium text-lg hover:bg-gray-300 transition-colors" onclick="showSection('setup', this)">
+                            Setup
+                        </button>
+                        <button id="menu-report" class="w-full text-left py-3 px-4 rounded-lg font-medium text-lg hover:bg-gray-300 transition-colors" onclick="showSection('report', this)">
+                            Report
+                        </button>
+                    </nav>
+                </div>
+                <div class="mt-8 text-center">
+                    <p id="userIdDisplay" class="text-xs text-gray-500">Connecting to database...</p>
+                    <button id="logoutBtn" class="mt-2 text-sm text-red-500 hover:text-red-700 transition-colors">ထွက်ရန်</button>
+                </div>
+            </div>
+
+            <!-- Main Content Area -->
+            <div class="flex-1 p-6 md:p-10 overflow-auto">
+                <!-- Cashbook Section -->
+                <div id="cashbook-section" class="main-content active">
+                    <h2 class="text-3xl font-bold text-gray-800 mb-6">ငွေစာရင်း</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                        <!-- Input and Form Section -->
+                        <div class="bg-blue-50 p-6 rounded-xl shadow-inner">
+                            <h3 class="text-xl font-semibold text-blue-800 mb-4">ငွေစာရင်းအချက်အလက်ထည့်ရန်</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label for="date" class="block text-gray-700 font-medium mb-1">ရက်စွဲ</label>
+                                    <input type="date" id="dateInput" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <div>
+                                    <label for="description" class="block text-gray-700 font-medium mb-1">အကြောင်းအရာ</label>
+                                    <select id="descriptionSelect" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <option value="">ရွေးချယ်ပါ</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="customerName" class="block text-gray-700 font-medium mb-1">ဖောက်သည်အမည်</label>
+                                    <select id="customerNameSelect" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <option value="">ရွေးချယ်ပါ</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="transactionType" class="block text-gray-700 font-medium mb-1">ငွေလွှဲအမျိုးအစား</label>
+                                    <select id="transactionTypeSelect" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <option value="">ရွေးချယ်ပါ</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="amount" class="block text-gray-700 font-medium mb-1">ပမာဏ</label>
+                                    <input type="number" id="amount" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="0.00">
+                                </div>
+                                <div>
+                                    <label for="type" class="block text-gray-700 font-medium mb-1">အမျိုးအစား</label>
+                                    <select id="type" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <option value="income">ဝင်ငွေ</option>
+                                        <option value="expense">ထွက်ငွေ</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <button id="addEntryBtn" class="w-full mt-6 py-3 px-6 bg-blue-600 text-white font-bold rounded-lg shadow-lg hover:bg-blue-700 transition-colors">စာရင်းထည့်ရန်</button>
+                        </div>
+
+                        <!-- Summary Section -->
+                        <div class="bg-blue-50 p-6 rounded-xl shadow-inner flex flex-col justify-between">
+                            <h3 class="text-xl font-semibold text-blue-800 mb-4">လက်ကျန် စာရင်းအချုပ်</h3>
+                            <div class="space-y-4">
+                                <div class="flex justify-between items-center bg-green-100 p-4 rounded-xl">
+                                    <span class="text-lg font-medium text-green-800">စုစုပေါင်း ဝင်ငွေ:</span>
+                                    <span id="totalIncome" class="text-xl font-bold text-green-800">0.00 ကျပ်</span>
+                                </div>
+                                <div class="flex justify-between items-center bg-red-100 p-4 rounded-xl">
+                                    <span class="text-lg font-medium text-red-800">စုစုပေါင်း ထွက်ငွေ:</span>
+                                    <span id="totalExpense" class="text-xl font-bold text-red-800">0.00 ကျပ်</span>
+                                </div>
+                                <div class="flex justify-between items-center bg-blue-200 p-4 rounded-xl">
+                                    <span class="text-xl font-bold text-blue-800">စုစုပေါင်း လက်ကျန်:</span>
+                                    <span id="balance" class="text-2xl font-extrabold text-blue-800">0.00 ကျပ်</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Transactions Table -->
+                    <div class="bg-gray-50 p-6 rounded-xl shadow-inner overflow-x-auto">
+                        <h3 class="text-xl font-semibold text-gray-800 mb-4">ငွေစာရင်းမှတ်တမ်း</h3>
+                        <table class="min-w-full bg-white rounded-lg overflow-hidden">
+                            <thead class="bg-gray-200">
+                                <tr>
+                                    <th class="py-3 px-4 text-left text-sm font-semibold text-gray-600">ရက်စွဲ</th>
+                                    <th class="py-3 px-4 text-left text-sm font-semibold text-gray-600">အကြောင်းအရာ</th>
+                                    <th class="py-3 px-4 text-left text-sm font-semibold text-gray-600">ဖောက်သည်အမည်</th>
+                                    <th class="py-3 px-4 text-right text-sm font-semibold text-gray-600">ပမာဏ</th>
+                                    <th class="py-3 px-4 text-left text-sm font-semibold text-gray-600">အမျိုးအစား</th>
+                                    <th class="py-3 px-4 text-left text-sm font-semibold text-gray-600">လုပ်ဆောင်ချက်</th>
+                                </tr>
+                            </thead>
+                            <tbody id="transactionTableBody" class="divide-y divide-gray-200">
+                                <!-- Transaction entries will be inserted here by JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Setup Section with sub-menus -->
+                <div id="setup-section" class="main-content">
+                    <h2 class="text-3xl font-bold text-gray-800 mb-6">Setup (ပြင်ဆင်မှု)</h2>
+                    <div class="space-y-6">
+                        <!-- Business Setup Sub-menu -->
+                        <details class="bg-white p-6 rounded-xl shadow-inner open">
+                            <summary class="text-xl font-semibold text-blue-800 mb-4">လုပ်ငန်းအချက်အလက် (Business Setup)</summary>
+                            <div class="space-y-6 mt-4">
+                                <!-- Business Info -->
+                                <div class="bg-yellow-50 p-6 rounded-xl shadow-inner">
+                                    <h3 class="text-lg font-semibold text-yellow-800 mb-4">လုပ်ငန်းပရိုဖိုင်</h3>
+                                    <div class="space-y-4">
+                                        <div>
+                                            <label for="companyNameInput" class="block text-gray-700 font-medium mb-1">Company Name</label>
+                                            <input type="text" id="companyNameInput" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-500">
+                                        </div>
+                                        <div>
+                                            <label for="companyIdInput" class="block text-gray-700 font-medium mb-1">ID</label>
+                                            <input type="text" id="companyIdInput" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-500">
+                                        </div>
+                                        <div>
+                                            <label for="phInput" class="block text-gray-700 font-medium mb-1">PH (Phone Number)</label>
+                                            <input type="text" id="phInput" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-500">
+                                        </div>
+                                        <div>
+                                            <label for="logoUrlInput" class="block text-gray-700 font-medium mb-1">Logo URL</label>
+                                            <input type="text" id="logoUrlInput" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-500" placeholder="ဥပမာ: https://your-logo-url.com">
+                                            <p class="text-sm text-gray-500 mt-1">အွန်လိုင်းပေါ်ရှိ Logo URL ကိုသာ ထည့်သွင်းပေးပါ။</p>
+                                        </div>
+                                    </div>
+                                    <button id="saveBusinessInfoBtn" class="w-full mt-6 py-3 px-6 bg-yellow-600 text-white font-bold rounded-lg shadow-lg hover:bg-yellow-700 transition-colors">အချက်အလက်သိမ်းရန်</button>
+                                </div>
+                                
+                                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                    <!-- Customer Setup -->
+                                    <div class="bg-purple-50 p-6 rounded-xl shadow-inner">
+                                        <h3 class="text-lg font-semibold text-purple-800 mb-4">ဖောက်သည်စာရင်း ထည့်ရန်</h3>
+                                        <div class="flex space-x-2">
+                                            <input type="text" id="newCustomerInput" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500" placeholder="ဖောက်သည်အမည် ထည့်ပါ">
+                                            <button id="addCustomerBtn" class="py-2 px-6 bg-purple-600 text-white font-bold rounded-lg shadow-lg hover:bg-purple-700 transition-colors">ထည့်ရန်</button>
+                                        </div>
+                                        <ul id="customerList" class="mt-4 space-y-2"></ul>
+                                    </div>
+                                    <!-- Description Setup -->
+                                    <div class="bg-teal-50 p-6 rounded-xl shadow-inner">
+                                        <h3 class="text-lg font-semibold text-teal-800 mb-4">အကြောင်းအရာများ ထည့်ရန်</h3>
+                                        <div class="flex space-x-2">
+                                            <input type="text" id="newDescriptionInput" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" placeholder="အကြောင်းအရာ ထည့်ပါ">
+                                            <button id="addDescriptionBtn" class="py-2 px-6 bg-teal-600 text-white font-bold rounded-lg shadow-lg hover:bg-teal-700 transition-colors">ထည့်ရန်</button>
+                                        </div>
+                                        <ul id="descriptionList" class="mt-4 space-y-2"></ul>
+                                    </div>
+                                    <!-- Transaction Type Setup -->
+                                    <div class="bg-rose-50 p-6 rounded-xl shadow-inner">
+                                        <h3 class="text-lg font-semibold text-rose-800 mb-4">ငွေလွှဲအမျိုးအစားများ ထည့်ရန်</h3>
+                                        <div class="flex space-x-2">
+                                            <input type="text" id="newTransactionTypeInput" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500" placeholder="ငွေလွှဲအမျိုးအစား (ဥပမာ: ငွေသား, ဘဏ်)">
+                                            <button id="addTransactionTypeBtn" class="py-2 px-6 bg-rose-600 text-white font-bold rounded-lg shadow-lg hover:bg-rose-700 transition-colors">ထည့်ရန်</button>
+                                        </div>
+                                        <ul id="transactionTypeList" class="mt-4 space-y-2"></ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+
+                        <!-- Other Sub-menus (non-functional for now) -->
+                        <details class="bg-white p-6 rounded-xl shadow-inner">
+                            <summary class="text-xl font-semibold text-gray-800 mb-4">ပရိုဖိုင် (Profile)</summary>
+                            <ul class="sub-menu-list">
+                                <li>ပရိုဖိုင် ပြင်ဆင်ရန်</li>
+                                <li>စကားဝှက် ပြောင်းလဲရန်</li>
+                                <li>ထွက်ရန်</li>
+                            </ul>
+                            <p class="text-sm text-gray-500 mt-2">ဤလုပ်ဆောင်ချက်များကို နောက်ပိုင်းတွင် ထည့်သွင်းပေးပါမည်။</p>
+                        </details>
+                        
+                        <details class="bg-white p-6 rounded-xl shadow-inner">
+                            <summary class="text-xl font-semibold text-gray-800 mb-4">သတိပေးချက်များ (Notifications)</summary>
+                            <ul class="sub-menu-list">
+                                <li>သတိပေးချက် ဖွင့်/ပိတ်ရန်</li>
+                                <li>သတိပေးချက် ဆက်တင်များ</li>
+                            </ul>
+                            <p class="text-sm text-gray-500 mt-2">ဤလုပ်ဆောင်ချက်များကို နောက်ပိုင်းတွင် ထည့်သွင်းပေးပါမည်။</p>
+                        </details>
+
+                        <details class="bg-white p-6 rounded-xl shadow-inner">
+                            <summary class="text-xl font-semibold text-gray-800 mb-4">အသွင်အပြင် (Appearance)</summary>
+                            <ul class="sub-menu-list">
+                                <li>အပြင်အဆင်</li>
+                                <li>ဘာသာစကား</li>
+                            </ul>
+                            <p class="text-sm text-gray-500 mt-2">ဤလုပ်ဆောင်ချက်များကို နောက်ပိုင်းတွင် ထည့်သွင်းပေးပါမည်။</p>
+                        </details>
+
+                        <details class="bg-white p-6 rounded-xl shadow-inner">
+                            <summary class="text-xl font-semibold text-gray-800 mb-4">ကိုယ်ပိုင်လုံခြုံမှု (Privacy & Security)</summary>
+                            <ul class="sub-menu-list">
+                                <li>နှစ်ဆင့်ခံ လုံခြုံရေး</li>
+                                <li>ပိတ်ဆို့ထားသော အသုံးပြုသူများ</li>
+                            </ul>
+                            <p class="text-sm text-gray-500 mt-2">ဤလုပ်ဆောင်ချက်များကို နောက်ပိုင်းတွင် ထည့်သွင်းပေးပါမည်။</p>
+                        </details>
+                        
+                        <details class="bg-white p-6 rounded-xl shadow-inner">
+                            <summary class="text-xl font-semibold text-gray-800 mb-4">အကြောင်း (About)</summary>
+                            <ul class="sub-menu-list">
+                                <li>ဝန်ဆောင်မှုစည်းကမ်းသတ်မှတ်ချက်များ</li>
+                                <li>ကိုယ်ပိုင်လုံခြုံမှုဆိုင်ရာမူဝါဒ</li>
+                                <li>ဗားရှင်း</li>
+                            </ul>
+                            <p class="text-sm text-gray-500 mt-2">ဤလုပ်ဆောင်ချက်များကို နောက်ပိုင်းတွင် ထည့်သွင်းပေးပါမည်။</p>
+                        </details>
+                    </div>
+                </div>
+
+                <!-- Report Section -->
+                <div id="report-section" class="main-content">
+                    <h2 class="text-3xl font-bold text-gray-800 mb-6">Report</h2>
+                    <!-- Report Filter Controls -->
+                    <div class="bg-gray-50 p-6 rounded-xl shadow-inner mb-6">
+                        <h3 class="text-xl font-semibold text-gray-800 mb-4">Filter များ</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                            <div>
+                                <label for="startDate" class="block text-sm font-medium text-gray-700 mb-1">စရက်စွဲ</label>
+                                <input type="date" id="startDate" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label for="endDate" class="block text-sm font-medium text-gray-700 mb-1">ဆုံးရက်စွဲ</label>
+                                <input type="date" id="endDate" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label for="filterCustomer" class="block text-sm font-medium text-gray-700 mb-1">ဖောက်သည်အမည်</label>
+                                <select id="filterCustomer" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                                    <option value="">အားလုံး</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
+                            <button onclick="generateCombinedReport()" class="w-full py-2 px-4 bg-blue-500 text-white font-bold rounded-lg shadow-md hover:bg-blue-600 transition-colors">Report ထုတ်ရန်</button>
+                            <button onclick="clearFilters()" class="w-full py-2 px-4 bg-gray-500 text-white font-bold rounded-lg shadow-md hover:bg-gray-600 transition-colors">Filter ရှင်းရန်</button>
+                        </div>
+                    </div>
+
+                    <!-- Report Display Area -->
+                    <div id="report-display-area" class="bg-gray-50 p-6 rounded-xl shadow-inner overflow-x-auto" style="display: none;">
+                        <!-- Report content will be displayed here -->
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Voucher Modal and Print Section -->
+    <div id="voucherModal" class="modal">
+        <div class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-lg relative">
+            <button onclick="closeVoucherModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors text-2xl font-bold">&times;</button>
+            <div id="voucherContent" class="p-6 border border-gray-300 rounded-lg printable-content">
+                <!-- Voucher content will be inserted here -->
+            </div>
+            <div class="flex justify-center mt-6">
+                <button onclick="printVoucher()" class="py-3 px-8 bg-blue-600 text-white font-bold rounded-lg shadow-lg hover:bg-blue-700 transition-colors">Voucher Print ထုတ်ရန်</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Alert/Modal for messages -->
+    <div id="customAlert" class="modal">
+        <div class="bg-white p-6 rounded-xl shadow-lg w-full max-w-sm text-center">
+            <p id="alertMessage" class="text-lg text-gray-800 mb-4"></p>
+            <button onclick="closeCustomAlert()" class="py-2 px-6 bg-blue-600 text-white rounded-lg">အိုကေ</button>
+        </div>
+    </div>
+
+    <script type="module">
+        // ** Firestore Security Rules Note **
+        // The error "Missing or insufficient permissions" means your Firebase project's Firestore security rules are
+        // not configured to allow the authenticated user to read or write to the database.
+        // To fix this, go to your Firebase Console, navigate to Firestore Database -> Rules, and update the rules
+        // to grant access to the user's data path. A common rule for this kind of app is:
+        //
+        // rules_version = '2';
+        // service cloud.firestore {
+        //   match /databases/{database}/documents {
+        //     match /artifacts/{appId}/users/{userId}/{collectionName}/{documentId} {
+        //       allow read, write: if request.auth.uid == userId;
+        //     }
+        //   }
+        // }
+        //
+        // This rule allows a user to read and write to documents in their own specific user path,
+        // which matches the collection paths used in this code (e.g., `artifacts/{appId}/users/{userId}/transactions`).
+
+        import { initializeApp, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, onSnapshot, collection, addDoc, deleteDoc, where, getDocs, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        // Use the provided global variables for Firebase setup
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // Set log level for debugging
+        setLogLevel('debug');
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+        let userId = null;
+        let transactionsRef;
+        let customersRef;
+        let descriptionsRef;
+        let transactionTypesRef;
+        let userProfileRef;
+        let userProfileData = {};
+
+        const loginScreen = document.getElementById('login-screen');
+        const mainApp = document.getElementById('main-app');
+        const loginForm = document.getElementById('loginForm');
+        const emailInput = document.getElementById('email');
+        const passwordInput = document.getElementById('password');
+        const createAccountLink = document.getElementById('createAccountLink');
+        const loginBtnText = document.getElementById('loginBtnText');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const authError = document.getElementById('auth-error');
+        const logoutBtn = document.getElementById('logoutBtn');
+
+        const dateInput = document.getElementById('dateInput');
+        const descriptionSelect = document.getElementById('descriptionSelect');
+        const customerNameSelect = document.getElementById('customerNameSelect');
+        const transactionTypeSelect = document.getElementById('transactionTypeSelect');
+        const amountInput = document.getElementById('amount');
+        const typeInput = document.getElementById('type');
+        const transactionTableBody = document.getElementById('transactionTableBody');
+        const totalIncomeDisplay = document.getElementById('totalIncome');
+        const totalExpenseDisplay = document.getElementById('totalExpense');
+        const balanceDisplay = document.getElementById('balance');
+        const newCustomerInput = document.getElementById('newCustomerInput');
+        const addCustomerBtn = document.getElementById('addCustomerBtn');
+        const newDescriptionInput = document.getElementById('newDescriptionInput');
+        const addDescriptionBtn = document.getElementById('addDescriptionBtn');
+        const newTransactionTypeInput = document.getElementById('newTransactionTypeInput');
+        const addTransactionTypeBtn = document.getElementById('addTransactionTypeBtn');
+        const companyNameInput = document.getElementById('companyNameInput');
+        const companyIdInput = document.getElementById('companyIdInput');
+        const phInput = document.getElementById('phInput');
+        const logoUrlInput = document.getElementById('logoUrlInput');
+        const saveBusinessInfoBtn = document.getElementById('saveBusinessInfoBtn');
+        const filterCustomerSelect = document.getElementById('filterCustomer');
+        const userIdDisplay = document.getElementById('userIdDisplay');
+        const customAlert = document.getElementById('customAlert');
+        const alertMessage = document.getElementById('alertMessage');
+        const voucherModal = document.getElementById('voucherModal');
+        const voucherContent = document.getElementById('voucherContent');
+        const reportDisplayArea = document.getElementById('report-display-area');
+        const customerList = document.getElementById('customerList');
+        const descriptionList = document.getElementById('descriptionList');
+        const transactionTypeList = document.getElementById('transactionTypeList');
+
+        let allTransactions = [];
+        let customers = [];
+        let descriptions = [];
+        let transactionTypes = [];
+
+        // Show a custom alert message
+        function showCustomAlert(message) {
+            alertMessage.textContent = message;
+            customAlert.style.display = 'flex';
+        }
+        window.closeCustomAlert = function() {
+            customAlert.style.display = 'none';
+        }
+
+        // --- Auth handlers ---
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = emailInput.value;
+            const password = passwordInput.value;
+            const isCreatingAccount = loginBtnText.textContent === 'အကောင့်ဖန်တီးပါ';
+            
+            authError.classList.add('hidden');
+            loginBtnText.textContent = 'လုပ်ဆောင်နေသည်...';
+            loadingSpinner.style.display = 'inline-block';
+            
+            try {
+                if (isCreatingAccount) {
+                    await createUserWithEmailAndPassword(auth, email, password);
+                } else {
+                    await signInWithEmailAndPassword(auth, email, password);
+                }
+            } catch (error) {
+                console.error(error);
+                let message = 'အမှားအယွင်းတစ်ခုခု ရှိနေပါသည်။ ကျေးဇူးပြု၍ ပြန်လည်စမ်းပါ။';
+                
+                // Check for specific error code and provide a more helpful message
+                if (error.code === 'auth/operation-not-allowed') {
+                    message = 'Firebase console တွင် "Email/Password" ဝင်ရောက်မှုနည်းလမ်းကို ဖွင့်ထားခြင်းမရှိပါ။ ကျေးဇူးပြု၍ Firebase Console > Authentication > Sign-in method တွင် ဖွင့်ပေးပါ။';
+                } else {
+                    switch(error.code) {
+                        case 'auth/invalid-email':
+                            message = 'အီးမေးလ်ပုံစံ မှားယွင်းနေပါသည်။';
+                            break;
+                        case 'auth/user-disabled':
+                            message = 'ဤအကောင့်ကို ပိတ်ထားပါသည်။';
+                            break;
+                        case 'auth/user-not-found':
+                        case 'auth/wrong-password':
+                            message = 'အီးမေးလ် သို့မဟုတ် စကားဝှက် မှားယွင်းနေပါသည်။';
+                            break;
+                        case 'auth/email-already-in-use':
+                            message = 'ဤအီးမေးလ်ကို အသုံးပြုပြီးသားဖြစ်ပါသည်။';
+                            break;
+                        case 'auth/weak-password':
+                            message = 'စကားဝှက်သည် အားနည်းနေပါသည်။ (အနည်းဆုံး ၆ လုံးရှိရမည်။)';
+                            break;
+                    }
+                }
+                
+                authError.textContent = message;
+                authError.classList.remove('hidden');
+            } finally {
+                loginBtnText.textContent = isCreatingAccount ? 'အကောင့်ဖန်တီးပါ' : 'ဝင်ရန်';
+                loadingSpinner.style.display = 'none';
+            }
+        });
+        
+        createAccountLink.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (loginBtnText.textContent === 'ဝင်ရန်') {
+                loginBtnText.textContent = 'အကောင့်ဖန်တီးပါ';
+                createAccountLink.textContent = 'ရှိပြီးသားအကောင့်နှင့် ဝင်ရန်';
+                authError.classList.add('hidden');
+            } else {
+                loginBtnText.textContent = 'ဝင်ရန်';
+                createAccountLink.textContent = 'အကောင့်အသစ်တစ်ခု ဖန်တီးပါ';
+                authError.classList.add('hidden');
+            }
+        });
+
+        logoutBtn.addEventListener('click', async () => {
+            try {
+                await signOut(auth);
+            } catch (error) {
+                console.error("Error signing out:", error);
+                showCustomAlert("ထွက်ရာတွင် အမှားအယွင်းရှိခဲ့ပါသည်။");
+            }
+        });
+        
+        // --- Navigation ---
+        window.showSection = function(sectionId, element) {
+            document.querySelectorAll('.main-content').forEach(section => {
+                section.classList.remove('active');
+            });
+            document.getElementById(sectionId + '-section').classList.add('active');
+            
+            document.querySelectorAll('nav button').forEach(btn => {
+                btn.classList.remove('active-menu-item');
+            });
+            element.classList.add('active-menu-item');
+        }
+
+        // --- Data Seeding ---
+        async function addInitialDataIfNeeded() {
+            const metaRef = doc(db, `artifacts/${appId}/users/${userId}/data_meta/initialized`);
+            const metaDoc = await getDoc(metaRef);
+
+            if (!metaDoc.exists()) {
+                console.log("Adding initial data...");
+                const batch = [];
+                
+                batch.push(addDoc(customersRef, { name: "ဦးခင်မောင်" }));
+                batch.push(addDoc(customersRef, { name: "ဒေါ်မြတ်မွန်" }));
+                batch.push(addDoc(customersRef, { name: "ABC Co., Ltd." }));
+
+                batch.push(addDoc(descriptionsRef, { name: "ကုန်ပစ္စည်းရောင်းချခြင်း" }));
+                batch.push(addDoc(descriptionsRef, { name: "ကုန်ပစ္စည်းဝယ်ယူခြင်း" }));
+                batch.push(addDoc(descriptionsRef, { name: "ဝန်ထမ်းလစာ" }));
+
+                batch.push(addDoc(transactionTypesRef, { name: "ငွေသား" }));
+                batch.push(addDoc(transactionTypesRef, { name: "ဘဏ်" }));
+                
+                await Promise.all(batch);
+
+                await setDoc(metaRef, { initialized: true });
+                console.log("Initial data added.");
+            }
+        }
+
+        // --- Authentication and Firestore setup ---
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                userId = user.uid;
+                userIdDisplay.textContent = `User ID: ${userId}`;
+                
+                // Private user data collections
+                transactionsRef = collection(db, `artifacts/${appId}/users/${userId}/transactions`);
+                customersRef = collection(db, `artifacts/${appId}/users/${userId}/customers`);
+                descriptionsRef = collection(db, `artifacts/${appId}/users/${userId}/descriptions`);
+                transactionTypesRef = collection(db, `artifacts/${appId}/users/${userId}/transactionTypes`);
+                userProfileRef = doc(db, `artifacts/${appId}/users/${userId}/profile/business`);
+                
+                await addInitialDataIfNeeded();
+                setupRealtimeListeners();
+                
+                // Show main app and hide login screen
+                loginScreen.classList.add('hidden');
+                mainApp.classList.remove('hidden');
+
+            } else {
+                // If no user is logged in, try to sign in with a custom token or anonymously
+                if (initialAuthToken) {
+                    try {
+                        await signInWithCustomToken(auth, initialAuthToken);
+                    } catch (e) {
+                        console.error("Custom token sign-in failed, signing in anonymously:", e);
+                        await signInAnonymously(auth);
+                    }
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                // Hide main app and show login screen
+                loginScreen.classList.remove('hidden');
+                mainApp.classList.add('hidden');
+                
+                // Clear state
+                userId = null;
+                allTransactions = [];
+                customers = [];
+                descriptions = [];
+                transactionTypes = [];
+                render
